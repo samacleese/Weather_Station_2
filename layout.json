@@ -5,7 +5,9 @@
       "temperature":  { "x": 50,  "y": 150, "font_size": 150 },
       "wind_speed":   { "x": 50,  "y": 325, "font_size": 150 },
       "description":  { "x": 50,  "y": 620, "font_size": 125 },
-      "precip_forecast": { "x": 20,  "y": 780, "font_size": 42  },
+      "forecast_days":   { "x": 20,  "y": 700, "font_size": 42  },
+      "forecast_temps":  { "x": 20,  "y": 752, "font_size": 42  },
+      "precip_forecast": { "x": 20,  "y": 804, "font_size": 42  },
       "kitty":        { "x": 850, "y": 50  },
       "battery_info": { "x": 860, "y": 400, "font_size": 42  },
       "warnings":     { "x": 860, "y": 490, "font_size": 24  }

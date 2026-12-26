@@ -58,10 +58,10 @@ Inkplate display(INKPLATE_1BIT);
 
 char buffer[256];
 
-// Horizontal gap between forecast days, and between a percent and its snowflake.
-// Day gap is sized so the worst case ("Today 100%" + three "Wed 100%", each with a snowflake,
-// at 42pt from x=20) is 1190 px and fits the 1200 px panel.
-static const int16_t PRECIP_DAY_GAP = 14;
+// Pitch of the forecast panel's day columns: a quarter of the 1200 px screen.
+// Also set in tools/layout-editor/index.html so its preview matches.
+static const int16_t FORECAST_COLUMN_WIDTH = 300;
+// Horizontal gap between a percent and its snowflake.
 static const int16_t SNOWFLAKE_GAP = 4;
 // Color 0 is black in INKPLATE_3BIT mode (matches setTextColor(0, 7) below).
 static const uint16_t INK_BLACK = 0;
@@ -71,27 +71,38 @@ static const unsigned long BUTTON_POLL_MS = 100;
 static const unsigned long OTA_MESSAGE_HOLD_MS = 5000;
 static const int PROGRESS_STEP_PERCENT = 25;
 
-// Draws "Precip:  Today 1%  Tue 0%  Wed 87%❄ ..." along the bottom of the screen.
+// Draws the forecast panel along the bottom of the screen, one column per day: weekday, high/low in C, and
+// chance of precipitation with a snowflake when snow is forecast.
 static void drawPrecipForecast(const PrecipForecast& forecast, int result) {
-    display.setFont(ROBOTO_FONT(Medium, LAYOUT_MAIN_PRECIP_FORECAST_FONT_SIZE));
-    display.setCursor(LAYOUT_MAIN_PRECIP_FORECAST_X, LAYOUT_MAIN_PRECIP_FORECAST_Y);
     if (result != PRECIP_FORECAST_OK) {
-        display.print("Precip forecast unavailable");
+        display.setFont(ROBOTO_FONT(Medium, LAYOUT_MAIN_FORECAST_TEMPS_FONT_SIZE));
+        display.setCursor(LAYOUT_MAIN_FORECAST_TEMPS_X, LAYOUT_MAIN_FORECAST_TEMPS_Y);
+        display.print("Forecast unavailable");
         return;
     }
 
-    display.print("Precip:");
-    char dayText[16];
+    char text[16];
     for (int i = 0; i < forecast.dayCount; i++) {
-        display.setCursor(display.getCursorX() + PRECIP_DAY_GAP, LAYOUT_MAIN_PRECIP_FORECAST_Y);
-        PrecipForecast::formatDay(forecast.days[i], dayText, sizeof(dayText));
-        display.print(dayText);
-        if (forecast.days[i].snow) {
+        const PrecipDay& day = forecast.days[i];
+        int16_t columnOffset = i * FORECAST_COLUMN_WIDTH;
+
+        display.setFont(ROBOTO_FONT(Medium, LAYOUT_MAIN_FORECAST_DAYS_FONT_SIZE));
+        display.setCursor(LAYOUT_MAIN_FORECAST_DAYS_X + columnOffset, LAYOUT_MAIN_FORECAST_DAYS_Y);
+        display.print(day.label);
+
+        display.setFont(ROBOTO_FONT(Medium, LAYOUT_MAIN_FORECAST_TEMPS_FONT_SIZE));
+        display.setCursor(LAYOUT_MAIN_FORECAST_TEMPS_X + columnOffset, LAYOUT_MAIN_FORECAST_TEMPS_Y);
+        PrecipForecast::formatHighLow(day, text, sizeof(text));
+        display.print(text);
+
+        display.setFont(ROBOTO_FONT(Medium, LAYOUT_MAIN_PRECIP_FORECAST_FONT_SIZE));
+        display.setCursor(LAYOUT_MAIN_PRECIP_FORECAST_X + columnOffset, LAYOUT_MAIN_PRECIP_FORECAST_Y);
+        PrecipForecast::formatPercent(day, text, sizeof(text));
+        display.print(text);
+        if (day.snow) {
             // GFX font cursor y is the text baseline; sit the icon on it.
-            int16_t x = display.getCursorX() + SNOWFLAKE_GAP;
-            display.drawBitmap(x, LAYOUT_MAIN_PRECIP_FORECAST_Y - Snowflake::h, Snowflake::bitmap, Snowflake::w,
-                               Snowflake::h, INK_BLACK);
-            display.setCursor(x + Snowflake::w, LAYOUT_MAIN_PRECIP_FORECAST_Y);
+            display.drawBitmap(display.getCursorX() + SNOWFLAKE_GAP, LAYOUT_MAIN_PRECIP_FORECAST_Y - Snowflake::h,
+                               Snowflake::bitmap, Snowflake::w, Snowflake::h, INK_BLACK);
         }
     }
 }
