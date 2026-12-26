@@ -68,22 +68,6 @@ TEST(MentionsSnowTest, IgnoresNonSnow) {
     ASSERT_FALSE(PrecipForecast::mentionsSnow(nullptr));
 }
 
-// ── formatDay() ─────────────────────────────────────────────────────────────
-
-TEST(FormatDayTest, KnownPercent) {
-    PrecipDay day = {"Wed", 87, false};
-    char buf[16];
-    PrecipForecast::formatDay(day, buf, sizeof(buf));
-    ASSERT_STREQ(buf, "Wed 87%");
-}
-
-TEST(FormatDayTest, UnknownPercent) {
-    PrecipDay day = {"Today", -1, true};
-    char buf[16];
-    PrecipForecast::formatDay(day, buf, sizeof(buf));
-    ASSERT_STREQ(buf, "Today --%");
-}
-
 // ── formatHighLow() / formatPercent() ───────────────────────────────────────
 
 static std::string highLowText(int high, int low) {

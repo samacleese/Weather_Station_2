@@ -30,7 +30,7 @@ I: [HTTPS] GET... code: 200
 
 ## Architecture
 
-All logic is in `setup()` in `Weather_Station_2.ino`; `loop()` is intentionally empty. Flow: init display (1-bit splash) → WiFi → NTP → OTA check on WAKE/reset wakes only (prompt + 2 s WAKE hold if newer firmware is published) → fetch weather (3-bit from here) → (if conditions OK) fetch precip forecast → render (weather left, cat right, battery/temp and precip strip bottom) → deep sleep 600s (300s on error).
+All logic is in `setup()` in `Weather_Station_2.ino`; `loop()` is intentionally empty. Flow: init display (1-bit splash) → WiFi → NTP → OTA check on WAKE/reset wakes only (prompt + 2 s WAKE hold if newer firmware is published) → fetch weather (3-bit from here) → (if conditions OK) fetch forecast → render (weather left, cat right, battery/temp and forecast panel bottom) → deep sleep 600s (300s on error).
 
 - The `.ino` has a `std::make_unique` polyfill because the ESP32 core lacks it.
 - `Kitties` persists its rotation counter across deep sleep with `RTC_DATA_ATTR`.
@@ -41,7 +41,7 @@ All logic is in `setup()` in `Weather_Station_2.ino`; `loop()` is intentionally 
 
 `GET https://api.weather.gov/stations/{id}/observations/latest` (spec: `https://api.weather.gov/openapi.json`). `CurrentConditions` filters to `textDescription`, `windSpeed`, `dewpoint`, `temperature` with ArduinoJson `DeserializationOption::Filter`. Gotchas: values are SI (degC, km/h); `qualityControl: "Z"` means no data.
 
-`PrecipForecast` reads `GET https://api.weather.gov/gridpoints/{wfo}/{x},{y}/forecast` (gridpoint from `WEATHER_FORECAST_GRIDPOINT` in `config.cmake`; look it up via `/points/{lat},{lon}`). It uses the first 4 `isDaytime` periods' `probabilityOfPrecipitation.value` (any precipitation, may be null) and flags snow when `shortForecast` contains "snow". Labels come from `startTime`, because period names can be holidays. Snow test gridpoint: `SEW/166,121` (Cascades).
+`PrecipForecast` reads `GET https://api.weather.gov/gridpoints/{wfo}/{x},{y}/forecast?units=si` (gridpoint from `WEATHER_FORECAST_GRIDPOINT` in `config.cmake`; look it up via `/points/{lat},{lon}`). It fills the 3-row forecast panel (weekday, high/low, chance of precipitation) from the first 4 `isDaytime` periods: `temperature` is the high, and the next night period's `temperature` is the low. `temperature` is a plain integer with a sibling `temperatureUnit` (not a `.value` object as in observations); anything not in "C" is shown as `--`. It reads `probabilityOfPrecipitation.value` (any precipitation, may be null) and flags snow when `shortForecast` contains "snow". Labels come from `startTime`, because period names can be holidays. Snow test gridpoint: `SEW/166,121` (Cascades).
 
 ## Certificate Updates
 

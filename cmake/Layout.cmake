@@ -19,7 +19,17 @@ string(JSON LAYOUT_MAIN_DESCRIPTION_X         GET ${LAYOUT_JSON} screens main de
 string(JSON LAYOUT_MAIN_DESCRIPTION_Y         GET ${LAYOUT_JSON} screens main description y)
 string(JSON LAYOUT_MAIN_DESCRIPTION_FONT_SIZE GET ${LAYOUT_JSON} screens main description font_size)
 
-# Main screen — precipitation forecast strip
+# Main screen — forecast panel, day labels row
+string(JSON LAYOUT_MAIN_FORECAST_DAYS_X         GET ${LAYOUT_JSON} screens main forecast_days x)
+string(JSON LAYOUT_MAIN_FORECAST_DAYS_Y         GET ${LAYOUT_JSON} screens main forecast_days y)
+string(JSON LAYOUT_MAIN_FORECAST_DAYS_FONT_SIZE GET ${LAYOUT_JSON} screens main forecast_days font_size)
+
+# Main screen — forecast panel, high/low row
+string(JSON LAYOUT_MAIN_FORECAST_TEMPS_X         GET ${LAYOUT_JSON} screens main forecast_temps x)
+string(JSON LAYOUT_MAIN_FORECAST_TEMPS_Y         GET ${LAYOUT_JSON} screens main forecast_temps y)
+string(JSON LAYOUT_MAIN_FORECAST_TEMPS_FONT_SIZE GET ${LAYOUT_JSON} screens main forecast_temps font_size)
+
+# Main screen — forecast panel, chance of precipitation row
 string(JSON LAYOUT_MAIN_PRECIP_FORECAST_X         GET ${LAYOUT_JSON} screens main precip_forecast x)
 string(JSON LAYOUT_MAIN_PRECIP_FORECAST_Y         GET ${LAYOUT_JSON} screens main precip_forecast y)
 string(JSON LAYOUT_MAIN_PRECIP_FORECAST_FONT_SIZE GET ${LAYOUT_JSON} screens main precip_forecast font_size)

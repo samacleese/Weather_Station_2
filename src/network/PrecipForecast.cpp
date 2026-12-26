@@ -53,14 +53,6 @@ bool PrecipForecast::mentionsSnow(const char* text) {
     return false;
 }
 
-void PrecipForecast::formatDay(const PrecipDay& day, char* buf, size_t len) {
-    if (day.percent < 0) {
-        snprintf(buf, len, "%s --%%", day.label);
-    } else {
-        snprintf(buf, len, "%s %d%%", day.label, day.percent);
-    }
-}
-
 static std::string temperatureText(int temperature) {
     return temperature == FORECAST_TEMP_UNKNOWN ? "--" : std::to_string(temperature);
 }
@@ -174,7 +166,11 @@ int PrecipForecast::parse(const std::string& input) {
         JsonObject next = periods[i + 1];
         bool nextIsNight = !(next["isDaytime"] | true);
         day.low = nextIsNight ? periodTemperature(next) : FORECAST_TEMP_UNKNOWN;
-        NET_LOG_INFO("Forecast %s: high %d, low %d, precip %d%%%s", day.label, day.high, day.low, day.percent,
+        NET_LOG_INFO("Forecast %s: high %d, low %d, precip %d%%%s",
+                     day.label,
+                     day.high,
+                     day.low,
+                     day.percent,
                      day.snow ? " (snow)" : "");
         dayCount++;
     }

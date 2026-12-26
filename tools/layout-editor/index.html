@@ -116,12 +116,18 @@ const SCALE = 0.6;
 
 const VALID_FONT_SIZES = [12, 14, 17, 20, 24, 29, 35, 42, 50, 60, 72, 87, 104, 125, 150];
 
-// Representative text rendered on canvas so font size is visually meaningful
+// Horizontal pitch of the forecast panel columns (matches FORECAST_COLUMN_WIDTH in Weather_Station_2.ino)
+const FORECAST_COLUMN_WIDTH = 300;
+
+// Representative text rendered on canvas so font size is visually meaningful.
+// An array is drawn as one forecast panel row, one item per column.
 const SAMPLE_TEXT = {
   temperature:  '-3 C',
   wind_speed:   '14 km/h',
   description:  'Partly Cloudy',
-  precip_forecast: 'Precip:   Today 1%   Tue 0%   Wed 87%❄   Thu 25%',
+  forecast_days:   ['Today', 'Tue', 'Wed', 'Thu'],
+  forecast_temps:  ['9/5', '10/4', '8/3', '-1/-12'],
+  precip_forecast: ['1%', '--%', '87%❄', '100%❄'],
   battery_info: '3.85V 22C',
   warnings:     'Warning: timeout',
   message:      'Weather Station Loading...',
@@ -135,6 +141,8 @@ const IS_BOLD = {
   main: {
     temperature: true,
     wind_speed:  true,
+    forecast_days: true,
+    forecast_temps: true,
     precip_forecast: true,
     description: false,
     battery_info:false,
@@ -153,6 +161,8 @@ const FONT_WEIGHT_LABEL = {
   main: {
     temperature: 'Roboto_Medium',
     wind_speed:  'Roboto_Medium',
+    forecast_days: 'Roboto_Medium',
+    forecast_temps: 'Roboto_Medium',
     precip_forecast: 'Roboto_Medium',
     description: 'Roboto_Light',
     battery_info:'Roboto_Light',
@@ -175,7 +185,9 @@ const DEFAULT_LAYOUT = {
       temperature:  { x: 50,  y: 150, font_size: 150 },
       wind_speed:   { x: 50,  y: 325, font_size: 150 },
       description:  { x: 50,  y: 620, font_size: 150 },
-      precip_forecast: { x: 20,  y: 780, font_size: 42 },
+      forecast_days:   { x: 20,  y: 700, font_size: 42 },
+      forecast_temps:  { x: 20,  y: 752, font_size: 42 },
+      precip_forecast: { x: 20,  y: 804, font_size: 42 },
       kitty:        { x: 850, y: 50  },
       battery_info: { x: 860, y: 400, font_size: 42  },
       warnings:     { x: 860, y: 490, font_size: 24  },
@@ -274,26 +286,28 @@ function drawCanvas() {
         ctx.strokeRect(sx - 2, sy - 2, KITTY_W * SCALE + 4, KITTY_H * SCALE + 4);
       }
     } else {
-      const text = SAMPLE_TEXT[name] || name;
+      const columns = [].concat(SAMPLE_TEXT[name] || name);
+      const columnWidth = FORECAST_COLUMN_WIDTH * SCALE;
       const fontSize = (props.font_size || 14) * SCALE;
       ctx.font = canvasFont(activeScreen, name, props.font_size || 14);
 
       // Selection highlight behind text
       if (isSel) {
-        const m = ctx.measureText(text);
+        const m = ctx.measureText(columns[columns.length - 1]);
+        const width = (columns.length - 1) * columnWidth + m.width;
         const ascent  = m.actualBoundingBoxAscent  || fontSize * 0.8;
         const descent = m.actualBoundingBoxDescent || fontSize * 0.2;
         ctx.fillStyle = 'rgba(255, 200, 0, 0.18)';
-        ctx.fillRect(sx - 3, sy - ascent - 3, m.width + 6, ascent + descent + 6);
+        ctx.fillRect(sx - 3, sy - ascent - 3, width + 6, ascent + descent + 6);
         ctx.strokeStyle = '#e08000';
         ctx.lineWidth = 1.5;
         ctx.setLineDash([5, 3]);
-        ctx.strokeRect(sx - 3, sy - ascent - 3, m.width + 6, ascent + descent + 6);
+        ctx.strokeRect(sx - 3, sy - ascent - 3, width + 6, ascent + descent + 6);
         ctx.setLineDash([]);
       }
 
       ctx.fillStyle = '#111';
-      ctx.fillText(text, sx, sy);
+      columns.forEach((text, i) => ctx.fillText(text, sx + i * columnWidth, sy));
     }
 
     // Small origin dot marking the cursor position

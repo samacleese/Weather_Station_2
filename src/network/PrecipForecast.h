@@ -43,8 +43,6 @@ class PrecipForecast {
     static bool weekdayAbbrev(const char* isoDate, char* out, size_t len);
     // True when text contains "snow", ignoring case.
     static bool mentionsSnow(const char* text);
-    // Formats one day for the display strip, e.g. "Wed 87%" or "Fri --%".
-    static void formatDay(const PrecipDay& day, char* buf, size_t len);
     // Formats the day's temperatures, e.g. "9/5", or "9/--" when the low is unknown.
     static void formatHighLow(const PrecipDay& day, char* buf, size_t len);
     // Formats the day's chance of precipitation, e.g. "87%" or "--%".
