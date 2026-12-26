@@ -84,6 +84,41 @@ TEST(FormatDayTest, UnknownPercent) {
     ASSERT_STREQ(buf, "Today --%");
 }
 
+// ── formatHighLow() / formatPercent() ───────────────────────────────────────
+
+static std::string highLowText(int high, int low) {
+    PrecipDay day = {"Wed", 87, false, high, low};
+    char buf[16];
+    PrecipForecast::formatHighLow(day, buf, sizeof(buf));
+    return buf;
+}
+
+TEST(FormatHighLowTest, KnownTemperatures) {
+    ASSERT_EQ(highLowText(9, 5), "9/5");
+    ASSERT_EQ(highLowText(-1, -12), "-1/-12");
+    ASSERT_EQ(highLowText(0, 0), "0/0");
+}
+
+TEST(FormatHighLowTest, UnknownTemperaturesGetPlaceholders) {
+    ASSERT_EQ(highLowText(FORECAST_TEMP_UNKNOWN, 5), "--/5");
+    ASSERT_EQ(highLowText(9, FORECAST_TEMP_UNKNOWN), "9/--");
+    ASSERT_EQ(highLowText(FORECAST_TEMP_UNKNOWN, FORECAST_TEMP_UNKNOWN), "--/--");
+}
+
+static std::string percentText(int percent) {
+    PrecipDay day = {"Wed", percent, false, 9, 5};
+    char buf[16];
+    PrecipForecast::formatPercent(day, buf, sizeof(buf));
+    return buf;
+}
+
+TEST(FormatPercentTest, KnownPercent) {
+    ASSERT_EQ(percentText(0), "0%");
+    ASSERT_EQ(percentText(100), "100%");
+}
+
+TEST(FormatPercentTest, UnknownPercent) { ASSERT_EQ(percentText(-1), "--%"); }
+
 // ── update() ────────────────────────────────────────────────────────────────
 
 static std::string readFixture(const char* name) {
@@ -93,12 +128,14 @@ static std::string readFixture(const char* name) {
     return ss.str();
 }
 
-// Builds a minimal forecast body. Each entry: startTime, isDaytime, percent (-1 = null), shortForecast.
+// Builds a minimal forecast body. Each entry: startTime, isDaytime, percent (-1 = null), shortForecast,
+// temperature in C (FORECAST_TEMP_UNKNOWN = null).
 struct PeriodSpec {
     const char* start;
     bool daytime;
     int percent;
     const char* shortForecast;
+    int temperature = 7;
 };
 
 static std::string forecastJson(std::initializer_list<PeriodSpec> periods) {
@@ -109,8 +146,9 @@ static std::string forecastJson(std::initializer_list<PeriodSpec> periods) {
         first = false;
         json += std::string(R"({"name":"ignored","startTime":")") + p.start + R"(","isDaytime":)" +
                 (p.daytime ? "true" : "false") + R"(,"probabilityOfPrecipitation":{"unitCode":"wmoUnit:percent","value":)" +
-                (p.percent < 0 ? std::string("null") : std::to_string(p.percent)) + R"(},"shortForecast":")" +
-                p.shortForecast + R"("})";
+                (p.percent < 0 ? std::string("null") : std::to_string(p.percent)) + R"(},"temperature":)" +
+                (p.temperature == FORECAST_TEMP_UNKNOWN ? std::string("null") : std::to_string(p.temperature)) +
+                R"(,"temperatureUnit":"C","shortForecast":")" + p.shortForecast + R"("})";
     }
     json += "]}}";
     return json;
@@ -121,7 +159,7 @@ TEST(PrecipUpdateTest, BuildsGridpointUrl) {
     http.next_body = readFixture("forecast_kbfi_2026-11-02.json");
     PrecipForecast forecast(http, "SEW/125,65");
     forecast.update();
-    ASSERT_EQ(http.last_url, "https://api.weather.gov/gridpoints/SEW/125,65/forecast");
+    ASSERT_EQ(http.last_url, "https://api.weather.gov/gridpoints/SEW/125,65/forecast?units=si");
 }
 
 TEST(PrecipUpdateTest, ParsesRealKbfiMorningForecast) {
@@ -209,6 +247,105 @@ TEST(PrecipUpdateTest, MalformedStartTimeGetsPlaceholderLabel) {
     ASSERT_EQ(forecast.dayCount, 2);
     EXPECT_STREQ(forecast.days[0].label, "Today");
     EXPECT_STREQ(forecast.days[1].label, "---");
+}
+
+// ── High/low temperatures ───────────────────────────────────────────────────
+
+TEST(ForecastTemperatureTest, PairsHighWithFollowingNightInRealSiForecast) {
+    StubHttpClient http;
+    http.next_body = readFixture("forecast_kbfi_si_2026-12-26.json");
+    ASSERT_FALSE(http.next_body.empty()) << "fixture missing";
+    PrecipForecast forecast(http, "SEW/125,65");
+
+    ASSERT_EQ(forecast.update(), PRECIP_FORECAST_OK);
+    ASSERT_EQ(forecast.dayCount, 4);
+    const char* labels[] = {"Today", "Sun", "Mon", "Tue"};
+    int highs[] = {9, 10, 9, 10};
+    int lows[] = {5, 6, 4, 6};
+    int percents[] = {95, 6, 84, 75};
+    for (int i = 0; i < 4; i++) {
+        EXPECT_STREQ(forecast.days[i].label, labels[i]) << "day " << i;
+        EXPECT_EQ(forecast.days[i].high, highs[i]) << "day " << i;
+        EXPECT_EQ(forecast.days[i].low, lows[i]) << "day " << i;
+        EXPECT_EQ(forecast.days[i].percent, percents[i]) << "day " << i;
+    }
+}
+
+TEST(ForecastTemperatureTest, EveningIgnoresTonightAndPairsTomorrow) {
+    StubHttpClient http;
+    http.next_body = forecastJson({
+        {"2026-11-02T18:00:00-08:00", false, 10, "Rain", 3},
+        {"2026-11-03T06:00:00-08:00", true, 20, "Rain", 12},
+        {"2026-11-03T18:00:00-08:00", false, 90, "Rain", 4},
+    });
+    PrecipForecast forecast(http, "SEW/125,65");
+
+    ASSERT_EQ(forecast.update(), PRECIP_FORECAST_OK);
+    ASSERT_EQ(forecast.dayCount, 1);
+    EXPECT_STREQ(forecast.days[0].label, "Tue");
+    EXPECT_EQ(forecast.days[0].high, 12);
+    EXPECT_EQ(forecast.days[0].low, 4);
+}
+
+TEST(ForecastTemperatureTest, MinusOneIsARealTemperature) {
+    StubHttpClient http;
+    http.next_body = forecastJson({
+        {"2026-11-02T06:00:00-08:00", true, 20, "Snow", -1},
+        {"2026-11-02T18:00:00-08:00", false, 20, "Snow", -12},
+    });
+    PrecipForecast forecast(http, "SEW/125,65");
+
+    ASSERT_EQ(forecast.update(), PRECIP_FORECAST_OK);
+    EXPECT_EQ(forecast.days[0].high, -1);
+    EXPECT_EQ(forecast.days[0].low, -12);
+}
+
+TEST(ForecastTemperatureTest, NullTemperaturesAreUnknown) {
+    StubHttpClient http;
+    http.next_body = forecastJson({
+        {"2026-11-02T06:00:00-08:00", true, 20, "Rain", FORECAST_TEMP_UNKNOWN},
+        {"2026-11-02T18:00:00-08:00", false, 20, "Rain", 4},
+        {"2026-11-03T06:00:00-08:00", true, 20, "Rain", 9},
+        {"2026-11-03T18:00:00-08:00", false, 20, "Rain", FORECAST_TEMP_UNKNOWN},
+    });
+    PrecipForecast forecast(http, "SEW/125,65");
+
+    ASSERT_EQ(forecast.update(), PRECIP_FORECAST_OK);
+    ASSERT_EQ(forecast.dayCount, 2);
+    EXPECT_EQ(forecast.days[0].high, FORECAST_TEMP_UNKNOWN);
+    EXPECT_EQ(forecast.days[0].low, 4);
+    EXPECT_EQ(forecast.days[1].high, 9);
+    EXPECT_EQ(forecast.days[1].low, FORECAST_TEMP_UNKNOWN);
+}
+
+TEST(ForecastTemperatureTest, DayWithoutFollowingNightHasUnknownLow) {
+    StubHttpClient http;
+    http.next_body = forecastJson({
+        {"2026-11-02T06:00:00-08:00", true, 20, "Rain", 9},
+        {"2026-11-03T06:00:00-08:00", true, 20, "Rain", 11},
+    });
+    PrecipForecast forecast(http, "SEW/125,65");
+
+    ASSERT_EQ(forecast.update(), PRECIP_FORECAST_OK);
+    ASSERT_EQ(forecast.dayCount, 2);
+    EXPECT_EQ(forecast.days[0].high, 9);
+    EXPECT_EQ(forecast.days[0].low, FORECAST_TEMP_UNKNOWN);  // next period is another day
+    EXPECT_EQ(forecast.days[1].high, 11);
+    EXPECT_EQ(forecast.days[1].low, FORECAST_TEMP_UNKNOWN);  // last period
+}
+
+TEST(ForecastTemperatureTest, FahrenheitTemperaturesAreUnknown) {
+    StubHttpClient http;
+    // Captured without units=si, so every period is in F.
+    http.next_body = readFixture("forecast_kbfi_2026-11-02.json");
+    PrecipForecast forecast(http, "SEW/125,65");
+
+    ASSERT_EQ(forecast.update(), PRECIP_FORECAST_OK);
+    ASSERT_EQ(forecast.dayCount, 4);
+    for (int i = 0; i < 4; i++) {
+        EXPECT_EQ(forecast.days[i].high, FORECAST_TEMP_UNKNOWN) << "day " << i;
+        EXPECT_EQ(forecast.days[i].low, FORECAST_TEMP_UNKNOWN) << "day " << i;
+    }
 }
 
 TEST(PrecipUpdateTest, NoDaytimePeriodsIsDataMissing) {

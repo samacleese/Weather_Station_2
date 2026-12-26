@@ -1,5 +1,5 @@
-// ABOUTME: Weather.gov gridpoint forecast client for the daily chance of precipitation.
-// ABOUTME: Parses the next four daytime periods into labeled percentages with a snow flag.
+// ABOUTME: Weather.gov gridpoint forecast client for daily high/low and chance of precipitation.
+// ABOUTME: Parses the next four daytime periods, taking each day's low from the night that follows it.
 #include "PrecipForecast.h"
 
 #include <cctype>
@@ -61,19 +61,37 @@ void PrecipForecast::formatDay(const PrecipDay& day, char* buf, size_t len) {
     }
 }
 
+static std::string temperatureText(int temperature) {
+    return temperature == FORECAST_TEMP_UNKNOWN ? "--" : std::to_string(temperature);
+}
+
+void PrecipForecast::formatHighLow(const PrecipDay& day, char* buf, size_t len) {
+    snprintf(buf, len, "%s/%s", temperatureText(day.high).c_str(), temperatureText(day.low).c_str());
+}
+
+void PrecipForecast::formatPercent(const PrecipDay& day, char* buf, size_t len) {
+    if (day.percent < 0) {
+        snprintf(buf, len, "--%%");
+    } else {
+        snprintf(buf, len, "%d%%", day.percent);
+    }
+}
+
 static const char* url_prefix = "https://api.weather.gov/gridpoints/";
-// The filtered forecast (14 periods x 4 fields) needs about 3 KB on the 64-bit host; the ESP32 needs less.
+// The filtered forecast (14 periods x 6 fields) needs about 4 KB on the 64-bit host; the ESP32 needs less.
 static const size_t json_capacity = 6144;
 static const size_t iso_date_length = 10;  // "YYYY-MM-DD"
 
 PrecipForecast::PrecipForecast(IHttpClient& http, const std::string& gridpoint)
-    : m_http(http), m_url(std::string(url_prefix) + gridpoint + "/forecast"), m_doc(json_capacity) {
+    : m_http(http), m_url(std::string(url_prefix) + gridpoint + "/forecast?units=si"), m_doc(json_capacity) {
     // ArduinoJson applies the filter for element 0 to every element of the array.
     JsonObject period = m_filter["properties"]["periods"].createNestedObject();
     period["startTime"] = true;
     period["isDaytime"] = true;
     period["probabilityOfPrecipitation"]["value"] = true;
     period["shortForecast"] = true;
+    period["temperature"] = true;
+    period["temperatureUnit"] = true;
 
     NET_LOG_NOTICE("Set Precip Forecast URL to %s", m_url.c_str());
 }
@@ -110,6 +128,13 @@ int PrecipForecast::update() {
     return lastError;
 }
 
+// A period's temperature in C. Null, absent, or non-Celsius values are unknown rather than misleading.
+static int periodTemperature(JsonObject period) {
+    JsonVariant temperature = period["temperature"];
+    if (temperature.isNull() || period["temperatureUnit"] != "C") return FORECAST_TEMP_UNKNOWN;
+    return temperature.as<int>();
+}
+
 int PrecipForecast::parse(const std::string& input) {
     m_doc.clear();
     DeserializationError error =
@@ -129,8 +154,8 @@ int PrecipForecast::parse(const std::string& input) {
     const char* firstStart = periods[0]["startTime"] | "";
     bool firstHasDate = strlen(firstStart) >= iso_date_length;
 
-    for (JsonObject period : periods) {
-        if (dayCount >= MAX_DAYS) break;
+    for (size_t i = 0; i < periods.size() && dayCount < MAX_DAYS; i++) {
+        JsonObject period = periods[i];
         if (!(period["isDaytime"] | false)) continue;
 
         PrecipDay& day = days[dayCount];
@@ -144,7 +169,13 @@ int PrecipForecast::parse(const std::string& input) {
         JsonVariant pop = period["probabilityOfPrecipitation"]["value"];
         day.percent = pop.isNull() ? -1 : pop.as<int>();
         day.snow = mentionsSnow(period["shortForecast"] | "");
-        NET_LOG_INFO("Precip %s: %d%%%s", day.label, day.percent, day.snow ? " (snow)" : "");
+        day.high = periodTemperature(period);
+        // Past the end of the array, or in a period without the flag, this defaults to "not a night".
+        JsonObject next = periods[i + 1];
+        bool nextIsNight = !(next["isDaytime"] | true);
+        day.low = nextIsNight ? periodTemperature(next) : FORECAST_TEMP_UNKNOWN;
+        NET_LOG_INFO("Forecast %s: high %d, low %d, precip %d%%%s", day.label, day.high, day.low, day.percent,
+                     day.snow ? " (snow)" : "");
         dayCount++;
     }
 
