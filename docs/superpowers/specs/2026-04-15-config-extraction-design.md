@@ -90,7 +90,7 @@ Add `config.cmake`.
 ### `Weather_Station_2.cpp`
 
 - Add `#include "config.h"`
-- Replace `"NorwegianFish"` / `"rufalina"` with `WIFI_SSID` / `WIFI_PASSWORD`
+- Replace `"your-ssid-here"` / `"your-password-here"` with `WIFI_SSID` / `WIFI_PASSWORD`
 - Replace the `BatteryLogger` URL literal with `BATTERY_LOGGER_URL`
 - Pass `WEATHER_STATION_ID` explicitly when constructing `CurrentConditions` (line 64)
 

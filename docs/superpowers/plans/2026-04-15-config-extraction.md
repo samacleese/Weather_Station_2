@@ -202,7 +202,7 @@ Add as the first local include, before `#include "src/security/CACerts.h"` (line
 
 At line 44, replace:
 ```cpp
-auto network = std::make_shared<Network>("NorwegianFish", "rufalina");
+auto network = std::make_shared<Network>("your-ssid-here", "your-password-here");
 ```
 With:
 ```cpp
