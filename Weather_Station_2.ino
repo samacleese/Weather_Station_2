@@ -35,6 +35,7 @@ std::unique_ptr<T> make_unique(Args&&... args) {
 #include "src/display/Kitties.h"
 #include "src/display/KittyPics.h"
 #include "src/display/Snowflake.h"
+#include "src/display/TextWrap.h"
 #include "src/network/BatteryLogger.h"
 #include "src/network/Network.h"
 #include "src/display/BatteryMeter.h"
@@ -105,6 +106,41 @@ static void drawPrecipForecast(const PrecipForecast& forecast, int result) {
                                Snowflake::bitmap, Snowflake::w, Snowflake::h, INK_BLACK);
         }
     }
+}
+
+// How far the text reaches right of the cursor in the current font. Only valid with text wrapping off.
+static int textWidth(const std::string& text) {
+    int16_t left, top;
+    uint16_t width, height;
+    display.getTextBounds(text.c_str(), 0, 0, &left, &top, &width, &height);
+    return left + width;
+}
+
+// Draws the weather description on one line, or on two smaller ones when it is too long. The last line always sits
+// at the layout position. Wrapping stays off so that text too long even for two lines runs off the right edge
+// instead of onto the forecast panel.
+static void drawDescription(const char* description) {
+    static const int LARGE_FONT_MAX_WIDTH = 1100;
+    const GFXfont* smallFont = ROBOTO_FONT(Light, 104);
+
+    display.setTextWrap(false);
+    display.setFont(ROBOTO_FONT(Light, LAYOUT_MAIN_DESCRIPTION_FONT_SIZE));
+    TwoLines lines = {description, ""};
+    if (textWidth(description) > LARGE_FONT_MAX_WIDTH) {
+        display.setFont(smallFont);
+        lines = wrapToTwoLines(description, display.width() - LAYOUT_MAIN_DESCRIPTION_X, textWidth);
+    }
+
+    int16_t y = LAYOUT_MAIN_DESCRIPTION_Y;
+    if (!lines.second.empty()) {
+        Log.info(F("Description needs two lines: \"%s\" / \"%s\"" CR), lines.first.c_str(), lines.second.c_str());
+        display.setCursor(LAYOUT_MAIN_DESCRIPTION_X, y);
+        display.print(lines.second.c_str());
+        y -= smallFont->yAdvance;
+    }
+    display.setCursor(LAYOUT_MAIN_DESCRIPTION_X, y);
+    display.print(lines.first.c_str());
+    display.setTextWrap(true);
 }
 
 // Draws one line of OTA text on the 1-bit splash without refreshing the panel. Clears the line's band first:
@@ -328,23 +364,7 @@ void setup() {
     }
     display.print(buffer);
 
-    // Weather description
-    display.setFont(ROBOTO_FONT(Light, LAYOUT_MAIN_DESCRIPTION_FONT_SIZE));
-    display.setCursor(LAYOUT_MAIN_DESCRIPTION_X, LAYOUT_MAIN_DESCRIPTION_Y);
-    sprintf(buffer, "%s", curr.description);
-    {
-        int16_t x, y, x1, y1;
-        uint16_t w, h;
-        x = 50;
-        y = 150;
-        display.getTextBounds(buffer, x, y, &x1, &y1, &w, &h);
-        Log.info(F("Min X = %d, Min Y = %d, Max X = %d, Max y = %d" CR), x1, y1, w, h);
-        if (w > 1100) {
-            Log.info(F("Reducing description font!" CR));
-            display.setFont(ROBOTO_FONT(Light, 104));
-        }
-    }
-    display.print(buffer);
+    drawDescription(curr.description);
 
     drawPrecipForecast(forecast, forecastResult);
 

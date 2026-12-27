@@ -1,0 +1,63 @@
+Breezy
+Clear
+Clear and Breezy
+Clear and Windy
+Cloudy
+Cloudy and Breezy
+Cloudy and Windy
+Drizzle and Fog
+Fog
+Fog and Blowing Snow
+Fog/Mist
+Freezing Fog
+Haze
+Heavy Rain
+Heavy Rain and Fog/Mist
+Heavy Snow
+Heavy Snow and Fog
+Heavy Snow and Freezing Fog
+Light Drizzle
+Light Drizzle and Fog
+Light Drizzle and Fog/Mist
+Light Freezing Rain and Fog/Mist
+Light Rain
+Light Rain and Fog
+Light Rain and Fog/Mist
+Light Rain and Light Drizzle and Fog
+Light Rain and Light Sleet
+Light Rain and Light Sleet and Fog/Mist
+Light Rain and Light Snow
+Light Rain and Light Snow and Fog/Mist
+Light Sleet and Rain
+Light Snow
+Light Snow and Blowing Snow and Fog
+Light Snow and Fog
+Light Snow and Fog and Blowing Snow
+Light Snow and Fog and Light Low Drifting Snow
+Light Snow and Fog/Mist
+Light Snow and Freezing Fog
+Mostly Clear
+Mostly Clear and Breezy
+Mostly Clear and Windy
+Mostly Cloudy
+Mostly Cloudy and Breezy
+Mostly Cloudy and Windy
+Partly Cloudy
+Partly Cloudy and Breezy
+Partly Cloudy and Windy
+Patchy Fog
+Rain
+Rain and Fog
+Rain and Fog/Mist
+Sky Obscured
+Sleet and Snow and Fog
+Snow
+Snow and Fog
+Snow and Fog/Mist
+Snow and Freezing Fog
+Thunderstorms
+Thunderstorms and Rain
+Thunderstorms and Rain and Fog/Mist
+Unknown Precipitation
+Unknown Precipitation and Fog/Mist
+Windy

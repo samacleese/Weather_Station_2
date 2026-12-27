@@ -26,10 +26,12 @@ add_executable(unit_tests
     OTAManagerTest.cpp
     FirmwareInstallerTest.cpp
     UpdateConfirmationTest.cpp
+    TextWrapTest.cpp
     ../../src/security/CACerts.cpp
     ../../src/network/CurrentConditions.cpp
     ../../src/network/PrecipForecast.cpp
     ../../src/display/BatteryMeter.cpp
+    ../../src/display/TextWrap.cpp
     ../../src/ota/OTAManager.cpp
     ../../src/ota/FirmwareInstaller.cpp
     ../../src/ota/UpdateConfirmation.cpp
